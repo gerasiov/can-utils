@@ -432,14 +432,16 @@ int main(int argc, char *argv[])
 	if (ret)
 		return ret;
 
-	clock_gettime(CLOCK_MONOTONIC, &ts);
-	priv->cmn.next_send_time = ts;
-
 	ret = j1939_timedate_srv_sock_prepare(priv);
 	if (ret)
 		return ret;
 
 	while (1) {
+		/* There are no periodic tasks, just do not poll in a busy loop */
+		clock_gettime(CLOCK_MONOTONIC, &ts);
+		ts.tv_sec += 1;
+		priv->cmn.next_send_time = ts;
+
 		ret = j1939_timedate_srv_process_events_and_tasks(priv);
 		if (ret)
 			break;
