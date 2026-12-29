@@ -370,7 +370,7 @@ static int isobusfs_srv_fa_open_file_req(struct isobusfs_srv_priv *priv,
 		(struct isobusfs_fa_openf_req *)msg->buf;
 	uint16_t name_len = le16toh(req->name_len);
 	struct isobusfs_srv_client *client;
-	struct isobusfs_fa_openf_res res;
+	struct isobusfs_fa_openf_res res = {0};
 	uint8_t error_code = 0;
 	uint8_t access_type;
 	size_t abs_path_len;
