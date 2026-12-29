@@ -275,6 +275,7 @@ static int isobusfs_srv_fa_open_file(struct isobusfs_srv_priv *priv,
 				     uint8_t flags, uint8_t *handle)
 {
 	char linux_path[ISOBUSFS_SRV_MAX_PATH_LEN];
+	struct isobusfs_srv_volume *volume;
 	struct isobusfs_srv_handles *hdl;
 	struct stat file_stat;
 	int open_flags = 0;
@@ -298,12 +299,19 @@ static int isobusfs_srv_fa_open_file(struct isobusfs_srv_priv *priv,
 		open_flags |= O_WRONLY;
 		break;
 	case ISOBUSFS_FA_OPEN_FILE_WR:
+		/* No O_TRUNC: Write File is not supported, so a truncated file
+		 * could not be filled again.
+		 */
 		open_flags |= O_RDWR;
-		if (!(flags & ISOBUSFS_FA_OPEN_APPEND))
-			open_flags |= O_TRUNC;
 		break;
 	default:
 		return ISOBUSFS_ERR_INVALID_ACCESS;
+	}
+
+	if (open_flags != O_RDONLY) {
+		volume = isobusfs_srv_find_volume(priv, path, path_len);
+		if (!volume || !volume->writeable)
+			return ISOBUSFS_ERR_ACCESS_DENIED;
 	}
 
 	if (flags & ISOBUSFS_FA_OPEN_APPEND)

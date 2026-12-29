@@ -141,6 +141,9 @@ struct isobusfs_srv_client *isobusfs_srv_get_client_by_msg(
 /* isobusfs_srv_dh.c */
 int isobusfs_srv_rx_cg_dh(struct isobusfs_srv_priv *priv,
 			  struct isobusfs_msg *msg);
+struct isobusfs_srv_volume *
+isobusfs_srv_find_volume(struct isobusfs_srv_priv *priv, const char *path,
+			 size_t path_size);
 int isobusfs_path_to_linux_path(struct isobusfs_srv_priv *priv,
 		const char *isobusfs_path, size_t isobusfs_path_size,
 		char *linux_path, size_t linux_path_size);

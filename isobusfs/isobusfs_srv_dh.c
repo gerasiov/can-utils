@@ -45,11 +45,10 @@ int isobusfs_path_to_linux_path(struct isobusfs_srv_priv *priv,
 		const char *isobusfs_path, size_t isobusfs_path_size,
 		char *linux_path, size_t linux_path_size)
 {
-	struct isobusfs_srv_volume *volume = NULL;
+	struct isobusfs_srv_volume *volume;
 	size_t isobusfs_path_pos = 0;
 	const char *vol_end;
 	char *ptr;
-	int i;
 
 	if (!priv || !isobusfs_path || !linux_path || !linux_path_size ||
 	    !isobusfs_path_size) {
@@ -65,16 +64,8 @@ int isobusfs_path_to_linux_path(struct isobusfs_srv_priv *priv,
 	}
 
 	/* Search for the volume in the priv->volumes array */
-	for (i = 0; i < priv->volume_count; i++) {
-		size_t volume_name_len = vol_end - (isobusfs_path + 2);
-
-		if (volume_name_len == strlen(priv->volumes[i].name) &&
-			memcmp(priv->volumes[i].name, isobusfs_path + 2,
-			       volume_name_len) == 0) {
-			volume = &priv->volumes[i];
-			break;
-		}
-	}
+	volume = isobusfs_srv_find_volume(priv, isobusfs_path,
+					  isobusfs_path_size);
 	if (!volume) {
 		pr_err("%s: invalid path %s. Can't find volume\n",
 		       __func__, isobusfs_path);
@@ -118,6 +109,37 @@ int isobusfs_path_to_linux_path(struct isobusfs_srv_priv *priv,
 	}
 
 	return 0;
+}
+
+/**
+ * isobusfs_srv_find_volume - Find the volume an absolute ISOBUS FS path is on
+ * @priv: pointer to the server's private data structure
+ * @path: absolute ISOBUS FS path
+ * @path_size: size of the buffer holding the path
+ *
+ * Return: pointer to the volume, NULL if there is no such volume.
+ */
+struct isobusfs_srv_volume *
+isobusfs_srv_find_volume(struct isobusfs_srv_priv *priv, const char *path,
+			 size_t path_size)
+{
+	const char *vol_end = isobusfs_srv_get_volume_end(path, path_size);
+	size_t volume_name_len;
+	int i;
+
+	if (!vol_end)
+		return NULL;
+
+	volume_name_len = vol_end - (path + 2);
+
+	for (i = 0; i < priv->volume_count; i++) {
+		if (volume_name_len == strlen(priv->volumes[i].name) &&
+		    memcmp(priv->volumes[i].name, path + 2,
+			   volume_name_len) == 0)
+			return &priv->volumes[i];
+	}
+
+	return NULL;
 }
 
 int isobusfs_check_current_dir_access(struct isobusfs_srv_priv *priv,
