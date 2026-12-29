@@ -54,6 +54,32 @@ void isobusfs_print_log_buffer(void)
 	printf("\n---- Log Buffer End ----\n");
 }
 
+/*
+ * Replace control characters. Messages contain names received from the bus,
+ * which must not reach the terminal as escape sequences or fake a new log
+ * line. Line breaks at the end of the message are part of the format string.
+ */
+static void isobusfs_log_sanitize(char *str)
+{
+	size_t len = strlen(str);
+	size_t i;
+
+	while (len && str[len - 1] == '\n')
+		len--;
+
+	for (i = 0; i < len; i++) {
+		unsigned char c = str[i];
+
+		if ((c < 0x20 && c != '\t') || c == 0x7f) {
+			str[i] = '?';
+		} else if (c == 0xc2 && (str[i + 1] & 0xe0) == 0x80) {
+			/* U+0080 to U+009F, C1 control characters in UTF-8 */
+			str[i] = '?';
+			str[i + 1] = '?';
+		}
+	}
+}
+
 void isobusfs_log(log_level_t level, const char *fmt, ...)
 {
 	char complete_log_entry[LOG_ENTRY_MAX_SIZE];
@@ -99,6 +125,7 @@ void isobusfs_log(log_level_t level, const char *fmt, ...)
 	va_start(args, fmt);
 	vsnprintf(log_entry, sizeof(log_entry), fmt, args);
 	va_end(args);
+	isobusfs_log_sanitize(log_entry);
 
 	snprintf(complete_log_entry, sizeof(complete_log_entry),
 		 "[%.40s] [%.10s]: %.150s", time_buffer, level_str, log_entry);
