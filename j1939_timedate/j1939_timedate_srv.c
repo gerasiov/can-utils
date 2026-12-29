@@ -220,13 +220,18 @@ static int j1939_timedate_srv_rx_one(struct j1939_timedate_srv_priv *priv, int s
 
 	if (ret < 0) {
 		ret = -errno;
+		/* Nothing was received, wait for the next event */
+		if (ret == -EINTR || ret == -EAGAIN)
+			return 0;
+
 		pr_warn("recvfrom() failed: %i %s", ret, strerror(-ret));
 		return ret;
 	}
 
 	if (ret < 3) {
 		pr_warn("received too short message: %i", ret);
-		return -EINVAL;
+		/* Not a critical error */
+		return 0;
 	}
 
 	msg->len = ret;
@@ -235,7 +240,7 @@ static int j1939_timedate_srv_rx_one(struct j1939_timedate_srv_priv *priv, int s
 	if (ret < 0) {
 		pr_warn("failed to process rx buf: %i (%s)\n", ret,
 			strerror(ret));
-		return ret;
+		/* Not a critical error, keep serving other requests */
 	}
 
 	return 0;
