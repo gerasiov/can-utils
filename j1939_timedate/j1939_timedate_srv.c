@@ -241,6 +241,35 @@ static int j1939_timedate_srv_rx_one(struct j1939_timedate_srv_priv *priv, int s
 	return 0;
 }
 
+/* Fetch and clear the pending error of the socket */
+static int j1939_timedate_srv_handle_error(struct j1939_timedate_srv_priv *priv,
+					   int sock)
+{
+	char ifname[IF_NAMESIZE];
+	socklen_t len;
+	int err = 0;
+
+	len = sizeof(err);
+	if (getsockopt(sock, SOL_SOCKET, SO_ERROR, &err, &len) < 0)
+		return -errno;
+
+	if (!err)
+		return 0;
+
+	pr_warn("socket error: %i (%s)\n", err, strerror(err));
+
+	/*
+	 * The socket stays bound while the interface is down, so it is usable
+	 * again as soon as the interface is up. This is not the case if the
+	 * interface was removed.
+	 */
+	if (err == ENETDOWN &&
+	    if_indextoname(priv->sockname.can_ifindex, ifname))
+		return 0;
+
+	return -err;
+}
+
 static int j1939_timedate_srv_handle_events(struct j1939_timedate_srv_priv *priv,
 					    unsigned int nfds)
 {
@@ -253,6 +282,12 @@ static int j1939_timedate_srv_handle_events(struct j1939_timedate_srv_priv *priv
 		if (!ev->events) {
 			warn("no events");
 			continue;
+		}
+
+		if (ev->events & POLLERR) {
+			ret = j1939_timedate_srv_handle_error(priv, ev->data.fd);
+			if (ret)
+				return ret;
 		}
 
 		if (ev->events & POLLIN) {
