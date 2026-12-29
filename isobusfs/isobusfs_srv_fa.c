@@ -36,7 +36,7 @@ static int isobusfs_srv_add_file(struct isobusfs_srv_priv *priv,
 
 	if (priv->handles_count >= (int)ARRAY_SIZE(priv->handles)) {
 		pr_err("too many handles");
-		return -ENOSPC;
+		return -EMFILE;
 	}
 
 	for (j = 0; j < ARRAY_SIZE(priv->handles); j++) {
@@ -420,13 +420,19 @@ static int isobusfs_srv_fa_open_file_req(struct isobusfs_srv_priv *priv,
 
 	access_type = FIELD_GET(ISOBUSFS_FA_OPEN_MASK, req->flags);
 	if (access_type == ISOBUSFS_FA_OPEN_DIR) {
-		error_code = isobusfs_srv_fa_open_directory(priv, client, abs_path,
-							    abs_path_len, &handle);
+		ret = isobusfs_srv_fa_open_directory(priv, client, abs_path,
+						     abs_path_len, &handle);
 	} else {
-		error_code = isobusfs_srv_fa_open_file(priv, client, abs_path,
-						       abs_path_len, req->flags,
-						       &handle);
+		ret = isobusfs_srv_fa_open_file(priv, client, abs_path,
+						abs_path_len, req->flags,
+						&handle);
 	}
+
+	/* Both return either an ISOBUSFS_ERR_* code or a negative errno */
+	if (ret < 0)
+		error_code = linux_error_to_isobusfs_error(ret);
+	else
+		error_code = ret;
 
 send_response:
 	res.fs_function =
