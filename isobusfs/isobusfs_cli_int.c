@@ -184,9 +184,9 @@ isobusfs_cli_get_handle_seek_file_sent(struct isobusfs_priv *priv,
 	int ret;
 
 	if (isobusfs_cli_int_is_error(priv, 0, res->error_code, res->tan) ||
-	    res->position != ctx->offset) {
-		pr_int("Error: Failed to seek file on server, error code: %d, position: %d\n",
-		       res->error_code, res->position);
+	    le32toh(res->position) != ctx->offset) {
+		pr_int("Error: Failed to seek file on server, error code: %d, position: %u\n",
+		       res->error_code, le32toh(res->position));
 		ctx->state = ISOBUSFS_CLI_GET_STATE_ERROR;
 		return;
 	}
