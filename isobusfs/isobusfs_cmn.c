@@ -437,7 +437,8 @@ void isobusfs_dump_tx_data(const struct isobusfs_buf_log *buffer)
 
 	for (i = 0; i < ISOBUSFS_MAX_BUF_ENTRIES; ++i) {
 		const struct isobusfs_buf *entry = &buffer->entries[i];
-		char data_str[ISOBUSFS_MIN_TRANSFER_LENGH * 3] = {0};
+		/* "XX " for each byte and the terminating NUL */
+		char data_str[ISOBUSFS_MIN_TRANSFER_LENGH * 3 + 1] = {0};
 		uint j;
 
 		for (j = 0; j < ISOBUSFS_MIN_TRANSFER_LENGH; ++j)
