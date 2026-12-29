@@ -316,8 +316,11 @@ static int isobusfs_srv_fa_open_file(struct isobusfs_srv_priv *priv,
 			linux_path, client->addr);
 		fd = hdl->fd;
 	} else {
-		/* Open the file if not already opened */
-		fd = open(linux_path, open_flags);
+		/* Open the file if not already opened. O_NONBLOCK keeps open()
+		 * from waiting for the other end of a FIFO, it has no effect
+		 * on regular files.
+		 */
+		fd = open(linux_path, open_flags | O_NONBLOCK);
 		if (fd < 0) {
 			switch (errno) {
 			case EACCES:
