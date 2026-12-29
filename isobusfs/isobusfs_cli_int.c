@@ -638,6 +638,8 @@ static bool isobusfs_cli_extract_directory_entry(const uint8_t *buffer,
 {
 	size_t entry_total_len, copy_len;
 	uint8_t filename_length;
+	__le16 date, time;
+	__le32 size;
 
 	if (*pos + 2 > buffer_length) {
 		pr_int("Error: Incomplete data in buffer\n");
@@ -674,12 +676,16 @@ static bool isobusfs_cli_extract_directory_entry(const uint8_t *buffer,
 	*attributes = buffer[*pos];
 	(*pos)++;
 
-	*file_date = le16toh(*(__le16 *)(buffer + *pos));
-	*pos += 2;
-	*file_time = le16toh(*(__le16 *)(buffer + *pos));
-	*pos += 2;
-	*file_size = le32toh(*(__le32 *)(buffer + *pos));
-	*pos += 4;
+	/* The name has a variable length, so these fields can be unaligned */
+	memcpy(&date, buffer + *pos, sizeof(date));
+	*file_date = le16toh(date);
+	*pos += sizeof(date);
+	memcpy(&time, buffer + *pos, sizeof(time));
+	*file_time = le16toh(time);
+	*pos += sizeof(time);
+	memcpy(&size, buffer + *pos, sizeof(size));
+	*file_size = le32toh(size);
+	*pos += sizeof(size);
 
 	return true;
 }
