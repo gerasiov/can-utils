@@ -399,25 +399,44 @@ static int isobusfs_srv_parse_volume_ext(struct isobusfs_srv_priv *priv,
 					 char ***volumes, int *volumes_count)
 {
 	char *volume_info;
+	char **new_volumes;
 	char *token;
-
-	if (*volumes_count >= ISOBUSFS_SRV_MAX_VOLUMES) {
-		pr_err("Maximum number of volumes (%d) exceeded\n",
-		       ISOBUSFS_SRV_MAX_VOLUMES);
-		return -EINVAL;
-	}
+	int ret = 0;
 
 	volume_info = strdup(optarg);
+	if (!volume_info)
+		return -ENOMEM;
+
 	token = strtok(volume_info, ",");
 	while (token) {
+		if (*volumes_count >= ISOBUSFS_SRV_MAX_VOLUMES) {
+			pr_err("Maximum number of volumes (%d) exceeded\n",
+			       ISOBUSFS_SRV_MAX_VOLUMES);
+			ret = -EINVAL;
+			break;
+		}
+
+		new_volumes = realloc(*volumes,
+				      (*volumes_count + 1) * sizeof(char *));
+		if (!new_volumes) {
+			ret = -ENOMEM;
+			break;
+		}
+		*volumes = new_volumes;
+
+		new_volumes[*volumes_count] = strdup(token);
+		if (!new_volumes[*volumes_count]) {
+			ret = -ENOMEM;
+			break;
+		}
 		*volumes_count += 1;
-		*volumes = realloc(*volumes,
-			      *volumes_count * sizeof(char *));
-		*volumes[*volumes_count - 1] = strdup(token);
+
 		token = strtok(NULL, ",");
 	}
 
-	return 0;
+	free(volume_info);
+
+	return ret;
 }
 
 static int isobusfs_srv_parse_volumes(struct isobusfs_srv_priv *priv,
