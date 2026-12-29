@@ -300,6 +300,8 @@ static void isobusfs_cli_get_free_ctx(struct isobusfs_cli_get_context *ctx)
 	if (ctx->local_file)
 		fclose(ctx->local_file);
 
+	free(ctx->remote_path);
+	free(ctx->local_path);
 	free(ctx);
 }
 
