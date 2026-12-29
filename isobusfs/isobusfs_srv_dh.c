@@ -41,6 +41,33 @@ static const char *isobusfs_srv_get_volume_end(const char *path, size_t path_siz
 	return vol_end;
 }
 
+/**
+ * isobusfs_path_has_parent_ref - Check if a path contains a '..' component
+ * @path: ISOBUS FS path, not necessarily NUL terminated
+ * @path_size: size of the buffer holding the path
+ *
+ * Return: true if any component of the path is '..', false otherwise.
+ */
+static bool isobusfs_path_has_parent_ref(const char *path, size_t path_size)
+{
+	size_t len = strnlen(path, path_size);
+	size_t start = 0;
+	size_t i;
+
+	for (i = 0; i <= len; i++) {
+		if (i < len && path[i] != '\\')
+			continue;
+
+		if (i - start == 2 && path[start] == '.' &&
+		    path[start + 1] == '.')
+			return true;
+
+		start = i + 1;
+	}
+
+	return false;
+}
+
 int isobusfs_path_to_linux_path(struct isobusfs_srv_priv *priv,
 		const char *isobusfs_path, size_t isobusfs_path_size,
 		char *linux_path, size_t linux_path_size)
@@ -79,6 +106,15 @@ int isobusfs_path_to_linux_path(struct isobusfs_srv_priv *priv,
 		pr_err("%s: invalid path %s. Can't find volume\n",
 		       __func__, isobusfs_path);
 		return -ENODEV;
+	}
+
+	/* All '..' are resolved by isobusfs_convert_relative_to_absolute(). Do
+	 * not let the kernel resolve a remaining one, it would leave the volume.
+	 */
+	if (isobusfs_path_has_parent_ref(isobusfs_path, isobusfs_path_size)) {
+		pr_err("%s: invalid path %s. Unresolved parent directory\n",
+		       __func__, isobusfs_path);
+		return -EINVAL;
 	}
 
 	/* Copy the volume's Linux path to the output buffer */
@@ -584,6 +620,14 @@ static int isobusfs_handle_relative_path(const char *rel_path,
 
 	if (*abs_path_pos >= abs_path_size - 1)
 		return -ENOMEM;
+
+	/* abs_path already ends with a backslash here. Skip a repeated one, so
+	 * that the next segment is checked for '.' and '..'.
+	 */
+	if (is_path_separator(rel_path, rel_path_size, rel_path_pos)) {
+		*rel_path_pos += 1;
+		return 0;
+	}
 
 	/* Check for '.' or '..' followed by a backslash or at the end of the
 	 * string
