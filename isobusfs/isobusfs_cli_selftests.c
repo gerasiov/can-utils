@@ -581,9 +581,9 @@ static int isobusfs_cli_test_sf_req(struct isobusfs_priv *priv, bool *complete)
 		goto test_fail;
 	case ISOBUSFS_CLI_STATE_CF_DONE:
 	case ISOBUSFS_CLI_STATE_TEST_DONE:
-		current_of_pattern_test++;
+		current_sf_pattern_test++;
 
-		if (current_of_pattern_test >= num_patterns)
+		if (current_sf_pattern_test >= num_patterns)
 			*complete = true;
 		else
 			priv->state = ISOBUSFS_CLI_STATE_SELFTEST;
@@ -920,6 +920,11 @@ void isobusfs_cli_run_self_tests(struct isobusfs_priv *priv)
 			if (!test_running) {
 				pr_int("Executing test %zu: %s\n", current_test + 1, test_cases[current_test].test_description);
 				test_running = true;
+				/* start with the first pattern on every run */
+				current_dir_pattern_test = 0;
+				current_of_pattern_test = 0;
+				current_sf_pattern_test = 0;
+				current_rf_pattern_test = 0;
 				priv->state = ISOBUSFS_CLI_STATE_SELFTEST;
 			}
 
