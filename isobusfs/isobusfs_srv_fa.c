@@ -133,6 +133,19 @@ isobusfs_srv_get_client_handle(struct isobusfs_srv_priv *priv,
 	return NULL;
 }
 
+static void isobusfs_srv_close_handle(struct isobusfs_srv_priv *priv,
+				      struct isobusfs_srv_handles *hdl)
+{
+	/* fd will be automatically closed when closedir(3) is called. */
+	if (hdl->dir)
+		closedir(hdl->dir);
+	else
+		close(hdl->fd);
+	free(hdl->path);
+	memset(hdl, 0, sizeof(*hdl));
+	priv->handles_count--;
+}
+
 static int isobusfs_srv_release_handle(struct isobusfs_srv_priv *priv,
 				       struct isobusfs_srv_client *client,
 				       int handle)
@@ -155,16 +168,7 @@ static int isobusfs_srv_release_handle(struct isobusfs_srv_priv *priv,
 			/* If refcount is 0, close the hdl and remove it from the list */
 			if (hdl->refcount == 0) {
 				pr_debug("%s: closing handle %d", __func__, handle);
-				/* fd will be automatically closed when
-				 * closedir(3) is called.
-				 */
-				if (hdl->dir)
-					closedir(hdl->dir);
-				else
-					close(hdl->fd);
-				free(hdl->path);
-				memset(hdl, 0, sizeof(*hdl));
-				priv->handles_count--;
+				isobusfs_srv_close_handle(priv, hdl);
 			}
 
 			return 0;
@@ -192,11 +196,8 @@ void isobusfs_srv_remove_client_from_handles(struct isobusfs_srv_priv *priv,
 				hdl->clients[client_index] = NULL;
 				hdl->refcount--;
 
-				if (hdl->refcount == 0) {
-					close(hdl->fd);
-					memset(hdl, 0, sizeof(*hdl));
-					priv->handles_count--;
-				}
+				if (hdl->refcount == 0)
+					isobusfs_srv_close_handle(priv, hdl);
 
 				break;
 			}
@@ -375,7 +376,7 @@ static int isobusfs_srv_fa_open_file_req(struct isobusfs_srv_priv *priv,
 	uint8_t access_type;
 	size_t abs_path_len;
 	uint8_t handle = 0;
-	char *abs_path;
+	char *abs_path = NULL;
 	int ret = 0;
 
 	client = isobusfs_srv_get_client_by_msg(priv, msg);
@@ -447,6 +448,7 @@ send_response:
 	pr_debug("> tx: Open File Response. Error code: %d (%s).", error_code,
 		 isobusfs_error_to_str(error_code));
 err:
+	free(abs_path);
 
 	return ret;
 }
