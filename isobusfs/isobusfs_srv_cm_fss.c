@@ -75,12 +75,33 @@ static unsigned int isobusfs_srv_fss_get_rate(struct isobusfs_srv_priv *priv)
 	return ISOBUSFS_CM_F_FS_STATUS_IDLE_RATE;
 }
 
+/*
+ * isobusfs_srv_fss_error_is_temporary - Check if a failed send can be retried
+ * @err: negative error code returned by send()
+ *
+ * -EADDRNOTAVAIL is reported while the NAME of the server has no address, for
+ * example after another node claimed it. The other errors are lack of buffers.
+ */
+static bool isobusfs_srv_fss_error_is_temporary(int err)
+{
+	switch (err) {
+	case -EADDRNOTAVAIL:
+	case -EAGAIN:
+	case -EBUSY:
+	case -ENOBUFS:
+	case -ENOMEM:
+		return true;
+	default:
+		return false;
+	}
+}
+
 /**
  * isobusfs_srv_fss_send - Send periodic File Server Status messages
  * @priv: Pointer to the private data structure of the ISOBUS file server
  *
- * Returns: 0 if the message was sent successfully, a negative error code
- * otherwise.
+ * Returns: 0 if the message was sent successfully or will be retried at the
+ * next interval, a negative error code otherwise.
  */
 int isobusfs_srv_fss_send(struct isobusfs_srv_priv *priv)
 {
@@ -111,11 +132,12 @@ int isobusfs_srv_fss_send(struct isobusfs_srv_priv *priv)
 		ret = -errno;
 		pr_warn("Failed to send FS status message, error code: %d (%s)",
 			ret, strerror(ret));
-		return ret;
+		if (!isobusfs_srv_fss_error_is_temporary(ret))
+			return ret;
+	} else {
+		pr_debug("> tx FS status: 0x%02x, opened files: %d",
+			 priv->st.status, priv->st.num_open_files);
 	}
-
-	pr_debug("> tx FS status: 0x%02x, opened files: %d",
-		 priv->st.status, priv->st.num_open_files);
 
 	/* Calculate time for the next status message */
 	next_msg_rate = isobusfs_srv_fss_get_rate(priv);
