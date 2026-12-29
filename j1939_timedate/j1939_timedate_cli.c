@@ -145,24 +145,26 @@ static int j1939_timedate_cli_rx_one(struct j1939_timedate_cli_priv *priv,
 	if (ret < 0) {
 		ret = -errno;
 		pr_warn("recvfrom() failed: %i %s", ret, strerror(-ret));
-		return ret;
+		goto free_msg;
 	}
 
 	if (ret < 3) {
 		pr_warn("received too short message: %i", ret);
-		return -EINVAL;
+		ret = -EINVAL;
+		goto free_msg;
 	}
 
 	msg->len = ret;
 
 	ret = j1939_timedate_cli_rx_buf(priv, msg);
-	if (ret < 0) {
+	if (ret < 0)
 		pr_warn("failed to process rx buf: %i (%s)\n", ret,
 			strerror(ret));
-		return ret;
-	}
 
-	return 0;
+free_msg:
+	free(msg);
+
+	return ret;
 }
 
 static int j1939_timedate_cli_handle_events(struct j1939_timedate_cli_priv *priv,
