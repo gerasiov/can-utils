@@ -875,7 +875,7 @@ static int isobusfs_srv_seek(struct isobusfs_srv_priv *priv,
 		break;
 	case ISOBUSFS_FA_SEEK_CUR:
 		whence = SEEK_CUR;
-		if (offset < 0 && handle->offset < -offset) {
+		if (offset < 0 && handle->offset < -(int64_t)offset) {
 			pr_warn("Invalid offset. Negative offset is too big.");
 			return ISOBUSFS_ERR_INVALID_REQUESTED_LENGHT;
 		}
